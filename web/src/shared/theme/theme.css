@@ -1,0 +1,122 @@
+/* Values come from docs/design-system/tokens.json: change them there first. theme.test.ts compares the two. */
+:root {
+  --ground: #ffffff;
+  --shelf: #f0f3f0;
+  --surface: #f2f4f2;
+  --ink: #161a18;
+  --muted: #57615c;
+  --line: #d3d9d5;
+  --literature-mark: #c2213f;
+  --tech-mark: #0b7a66;
+  --art-mark: #a96c00;
+  --literature-cover: #8e2445;
+  --tech-cover: #1d5c52;
+  --art-cover: #d9a11e;
+  --literature-cloth: #edccd5;
+  --tech-cloth: #c6dcd6;
+  --art-cloth: #f7e8b4;
+  --on-literature-cover: #ffffff;
+  --on-tech-cover: #ffffff;
+  --on-art-cover: #161a18;
+}
+[data-theme='dark'] {
+  --ground: #151817;
+  --shelf: #0e1110;
+  --surface: #1f2422;
+  --ink: #ecefec;
+  --muted: #a3ada7;
+  --line: #363d3a;
+  --literature-mark: #ff8097;
+  --tech-mark: #4fc9ae;
+  --art-mark: #f0b73a;
+  --literature-cover: #a83c5c;
+  --tech-cover: #2c776b;
+  --art-cover: #dca928;
+  --literature-cloth: #4c2a35;
+  --tech-cloth: #24423b;
+  --art-cloth: #4d3d14;
+  --on-literature-cover: #ffffff;
+  --on-tech-cover: #ffffff;
+  --on-art-cover: #161a18;
+}
+[data-topic='literature'] {
+  --mark: var(--literature-mark);
+  --cover: var(--literature-cover);
+  --cloth: var(--literature-cloth);
+  --on-cover: var(--on-literature-cover);
+}
+[data-topic='tech'] {
+  --mark: var(--tech-mark);
+  --cover: var(--tech-cover);
+  --cloth: var(--tech-cloth);
+  --on-cover: var(--on-tech-cover);
+}
+[data-topic='art'] {
+  --mark: var(--art-mark);
+  --cover: var(--art-cover);
+  --cloth: var(--art-cloth);
+  --on-cover: var(--on-art-cover);
+}
+
+@theme inline {
+  /* Drop Tailwind's palette: only design-system colours exist */
+  --color-*: initial;
+  --color-ground: var(--ground);
+  --color-shelf: var(--shelf);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-literature-mark: var(--literature-mark);
+  --color-tech-mark: var(--tech-mark);
+  --color-art-mark: var(--art-mark);
+  --color-literature-cover: var(--literature-cover);
+  --color-tech-cover: var(--tech-cover);
+  --color-art-cover: var(--art-cover);
+  --color-literature-cloth: var(--literature-cloth);
+  --color-tech-cloth: var(--tech-cloth);
+  --color-art-cloth: var(--art-cloth);
+  --color-on-literature-cover: var(--on-literature-cover);
+  --color-on-tech-cover: var(--on-tech-cover);
+  --color-on-art-cover: var(--on-art-cover);
+  /* Colours of the nearest data-topic ancestor */
+  --color-mark: var(--mark);
+  --color-cover: var(--cover);
+  --color-cloth: var(--cloth);
+  --color-on-cover: var(--on-cover);
+
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --text-title: 38px;
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 800;
+  --text-heading: 24px;
+  --text-heading--line-height: 1.28;
+  --text-heading--letter-spacing: -0.02em;
+  --text-heading--font-weight: 800;
+  --text-spine-lg: 23px;
+  --text-spine-lg--line-height: 1.16;
+  --text-spine-lg--letter-spacing: -0.02em;
+  --text-spine-lg--font-weight: 800;
+  --text-spine-md: 19px;
+  --text-spine-md--line-height: 1.18;
+  --text-spine-md--letter-spacing: -0.015em;
+  --text-spine-md--font-weight: 800;
+  --text-body: 18px;
+  --text-body--line-height: 1.72;
+  --text-body--font-weight: 400;
+  --text-meta: 14px;
+  --text-meta--line-height: 1.5;
+  --text-meta--font-weight: 400;
+  --text-field: 16px;
+  --text-field--line-height: 1.4;
+  --text-field--font-weight: 400;
+  --text-code: 13px;
+  --text-code--line-height: 1.75;
+  --text-code--font-weight: 400;
+
+  --radius-2: 2px;
+}

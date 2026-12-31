@@ -1,0 +1,53 @@
+# Dịch vụ khi phát triển. Mật khẩu ở đây chỉ dùng trên máy local, cổng chỉ mở cho máy này.
+name: collections
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: collections
+      POSTGRES_PASSWORD: collections
+      POSTGRES_DB: collections
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      # Qua TCP: lúc khởi tạo, Postgres chỉ nghe socket nên không báo sẵn sàng quá sớm
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "collections"]
+      interval: 2s
+      retries: 30
+
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: collections
+      RUSTFS_SECRET_KEY: collections-local
+    ports: ["127.0.0.1:${RUSTFS_PORT:-9000}:9000"]
+    volumes: [rustfs:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 2s
+      retries: 30
+
+  # Chỉ chạy khi `make migration` cần một database trống để so sánh schema
+  atlas-dev:
+    image: postgres:17-alpine
+    profiles: [tools]
+    environment: { POSTGRES_PASSWORD: dev, POSTGRES_DB: dev }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+
+  atlas:
+    image: arigaio/atlas:1.4.9-community
+    profiles: [tools]
+    user: "${HOST_USER:-1000:1000}"
+    environment: { HOME: /tmp }
+    working_dir: /server
+    volumes: ["./server:/server"]
+    depends_on: { atlas-dev: { condition: service_healthy } }
+
+volumes:
+  postgres:
+  rustfs:

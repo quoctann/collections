@@ -1,0 +1,293 @@
+/* Everything inside an article, shared by the reader and the editor.
+   The parent sets the body font (18px, 20px on desktop, line height 1.72) and data-topic. */
+.prose {
+  --gutter: 20px;
+  display: flow-root;
+  overflow-wrap: break-word;
+  counter-reset: note;
+}
+.prose > * {
+  margin: 0;
+}
+.prose > * + *,
+.prose .noted > * + * {
+  margin-top: 1em;
+}
+.prose > :is(h2, h3) {
+  font: 800 24px/1.28 var(--font-sans);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.prose > * + :is(h2, h3) {
+  margin-top: 48px;
+}
+.prose > :is(h2, h3) + * {
+  margin-top: 12px;
+}
+.prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.prose :is(ul, ol) {
+  padding-left: 1.3em;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li {
+  margin-top: 0.35em;
+}
+.prose li p {
+  margin: 0;
+}
+
+/* Drop cap: two lines tall, its top level with the capitals of line one, its foot on the baseline of line two.
+   Numbers come from Literata (ascent 1.177, descent 0.308, capitals 0.701) at line height 1.72: recompute them if either changes. */
+.prose .drop-cap {
+  display: flow-root;
+  position: relative;
+}
+.prose .drop-cap::first-letter {
+  float: left;
+  font-size: 3.454em;
+  line-height: 0.996;
+  margin: -0.06em 0.07em 0 -0.03em;
+}
+/* The letter stays ink, only its diacritics take the topic colour */
+.prose .drop-cap-marked::first-letter {
+  /* Physical properties: browsers ignore the logical ones on ::first-letter */
+  padding: 0.35em 0 0.25em;
+  margin: -0.41em 0.07em -0.25em -0.03em;
+  color: transparent;
+  background: linear-gradient(
+    var(--mark) var(--cut, 0.533em),
+    var(--ink) var(--cut, 0.533em) 1.32em,
+    var(--mark) 1.32em
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* The horn of Ơ and Ư reaches a little above the capitals and belongs to the letter */
+.prose .drop-cap-horn {
+  --cut: 0.515em;
+}
+/* An opening quotation mark keeps the body size and hangs in the margin */
+.prose .opening-quote {
+  position: absolute;
+  left: -0.56em;
+  top: 0;
+}
+@media (forced-colors: active) {
+  .prose .drop-cap-marked::first-letter {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+/* Pull quote. The quotation marks are drawn here, so writers never type them. */
+.prose blockquote {
+  margin: 32px 0;
+}
+.prose blockquote p {
+  font-size: 1.28em;
+  line-height: 1.5;
+  font-style: italic;
+  text-wrap: balance;
+}
+.prose blockquote p + p {
+  margin-top: 0.4em;
+}
+.prose blockquote p:first-of-type {
+  text-indent: -0.46em;
+}
+.prose blockquote p:first-of-type::before {
+  content: '“';
+  color: var(--mark);
+}
+.prose blockquote p:last-of-type::after {
+  content: '”';
+  color: var(--mark);
+}
+.prose .quote-source {
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+/* Section break: the mark of the topic */
+.prose hr {
+  width: 26px;
+  height: 20px;
+  margin: 40px auto;
+  border: 0;
+  background: var(--mark);
+  -webkit-mask: var(--topic-mask) center / contain no-repeat;
+  mask: var(--topic-mask) center / contain no-repeat;
+}
+
+/* Figure: column (text width), full (edge to edge), side (beside the text, desktop only) */
+.prose .figure {
+  margin: 32px 0;
+}
+.prose .figure img,
+.prose .figure > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.prose .figure figcaption {
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--muted);
+  margin-top: 8px;
+}
+.prose .figure[data-size='full'] {
+  margin-inline: calc(-1 * var(--gutter));
+}
+.prose .figure[data-size='full'] figcaption {
+  padding-inline: var(--gutter);
+}
+
+/* Only paragraphs wrap around a side figure */
+.prose > :is(h2, h3, hr, blockquote, table, .figure, .code-block, .table-scroll, .tableWrapper) {
+  clear: both;
+}
+
+/* Notes */
+.prose .note-ref {
+  position: relative;
+  vertical-align: super;
+  font-size: 0.66em;
+  line-height: 1;
+  padding: 0 1px 0 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.prose .note-ref::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.prose .noted {
+  position: relative;
+}
+.prose .note {
+  font: 400 14px/1.6 var(--font-sans);
+  background: var(--surface);
+  padding: 12px 16px;
+}
+.prose .note:not([data-open]) {
+  display: none;
+}
+
+/* Code. Colour still belongs to the topic: keywords are bold, comments muted, strings take the mark. */
+.prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+.prose .code-block {
+  position: relative;
+  margin: 24px calc(-1 * var(--gutter));
+  background: var(--surface);
+}
+.prose .code-block pre {
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font: 400 13px/1.75 var(--font-mono);
+  font-variant-ligatures: none;
+}
+.prose .code-block code {
+  display: block;
+  font: inherit;
+  width: max-content;
+  min-width: 100%;
+  padding: 4px var(--gutter) 16px;
+  white-space: pre;
+}
+.prose .code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--gutter);
+  font: 400 14px/1.5 var(--font-sans);
+  color: var(--muted);
+}
+.prose .code-header button {
+  min-height: 44px;
+  min-width: 44px;
+  text-align: right;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.prose :is(.hljs-keyword, .hljs-built_in, .hljs-selector-tag, .hljs-name) {
+  font-weight: 700;
+}
+.prose :is(.hljs-string, .hljs-number, .hljs-literal, .hljs-regexp) {
+  color: var(--mark);
+}
+.prose .hljs-comment {
+  color: var(--muted);
+}
+
+/* Table */
+.prose :is(.table-scroll, .tableWrapper) {
+  overflow-x: auto;
+  margin: 20px 0;
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font: 400 14px/1.4 var(--font-sans);
+}
+.prose :is(th, td) {
+  min-width: 84px;
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+.prose th {
+  color: var(--muted);
+}
+
+@media (min-width: 1100px) {
+  .prose .figure[data-size='full'] {
+    width: 900px;
+    margin-inline: calc((100% - 900px) / 2);
+  }
+  .prose .figure[data-size='full'] figcaption {
+    padding-inline: 0;
+  }
+  .prose .figure[data-size='side'] {
+    float: left;
+    width: 300px;
+    margin: 8px 32px 16px -130px;
+  }
+  .prose .code-block {
+    margin-inline: 0;
+  }
+  .prose .note,
+  .prose .note:not([data-open]) {
+    display: block;
+    position: absolute;
+    left: calc(100% + 40px);
+    top: 6px;
+    width: 220px;
+    margin: 0;
+    padding: 10px 0 0;
+    background: none;
+    border-top: 2px solid var(--mark);
+  }
+}
