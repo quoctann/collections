@@ -1,0 +1,63 @@
+/* Only what the editor needs on top of article.css */
+.prose.ProseMirror {
+  min-height: 50vh;
+  outline: none;
+  white-space: pre-wrap;
+}
+.ProseMirror blockquote p,
+.ProseMirror h2 {
+  text-wrap: wrap;
+}
+.ProseMirror .quote-source {
+  min-height: 21px;
+}
+.ProseMirror .quote-source.is-empty {
+  opacity: 1;
+}
+.ProseMirror p.is-empty:first-child::before,
+.ProseMirror :is(h2, .quote-source).is-empty::before,
+.ProseMirror figcaption.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ProseMirror figure.ProseMirror-selectednode img {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.ProseMirror hr.ProseMirror-selectednode {
+  outline: 2px solid var(--ink);
+  outline-offset: 10px;
+}
+.ProseMirror .note-ref::before {
+  counter-increment: note;
+  content: counter(note);
+}
+.ProseMirror .note-ref {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ProseMirror .note-ref.ProseMirror-selectednode {
+  background: var(--cloth);
+}
+.ProseMirror .selectedCell {
+  background: var(--surface);
+}
+.ProseMirror .code-block pre {
+  white-space: pre;
+}
+.ProseMirror .code-header {
+  cursor: default;
+  user-select: none;
+}
+.ProseMirror-gapcursor {
+  position: relative;
+}
+.ProseMirror-gapcursor::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  border-top: 2px solid var(--ink);
+}

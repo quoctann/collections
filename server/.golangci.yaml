@@ -1,0 +1,35 @@
+version: "2"
+linters:
+  enable: [bodyclose, depguard, errorlint, gosec, misspell, nlreturn, noctx, revive, rowserrcheck, unconvert, unparam, wsl_v5]
+  settings:
+    # Dòng trống tách các cụm xử lý; khối hai dòng thì để liền
+    nlreturn: { block-size: 2 }
+    gosec:
+      # Các số đổi kiểu đều bị chặn trên bởi kích thước request hoặc định dạng ảnh
+      excludes: [G115]
+    # Ranh giới giữa các tầng. Ranh giới giữa các feature nằm ở internal/boundaries_test.go,
+    # để feature mới tự được kiểm tra.
+    depguard:
+      rules:
+        domain:
+          files: ["**/internal/*/domain/*.go", "!$test"]
+          list-mode: strict
+          allow: [$gostd, github.com/google/uuid, golang.org/x/text]
+        app:
+          files: ["**/internal/*/app/*.go", "!$test"]
+          deny:
+            - { pkg: github.com/gin-gonic/gin, desc: app không biết HTTP }
+            - { pkg: github.com/jackc/pgx, desc: app không biết Postgres }
+            - { pkg: go.uber.org/zap, desc: app không ghi log }
+            - { pkg: github.com/quoctann/collections/server/internal/platform, desc: app không dùng hạ tầng }
+  exclusions:
+    generated: strict
+    rules:
+      - { path: _test\.go, linters: [bodyclose, gosec, noctx, unparam] }
+      - { linters: [revive], text: "should have (a package )?comment|dot-imports|unused-parameter|avoid (meaningless )?package names" }
+formatters:
+  enable: [gofmt, golines]
+  settings:
+    golines: { max-len: 120, shorten-comments: false }
+  exclusions:
+    generated: strict

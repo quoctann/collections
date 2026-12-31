@@ -1,0 +1,359 @@
+openapi: 3.0.3
+info:
+  title: Collections API
+  version: 0.1.0
+  description: |
+    Hợp đồng chung giữa web/ và server/. Sửa ở đây rồi chạy `make gen`.
+    Mọi lỗi trả về `Error`. Request thay đổi dữ liệu phải có `Origin` đúng tên miền.
+    Đăng nhập bằng cookie session do server đặt; `/api/admin/*` trả 401 khi chưa đăng nhập.
+servers:
+  - url: /api
+paths:
+  /articles:
+    get:
+      operationId: listArticles
+      summary: Mục lục nhẹ của mọi bài đang hiện trên kệ, mới nhất trước
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ArticleListItem" }
+        default: { $ref: "#/components/responses/Error" }
+  /articles/{slug}:
+    get:
+      operationId: getArticle
+      summary: Một bài đang hiện. Slug cũ vẫn trả bài, với `slug` là slug hiện tại
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Article" }
+        default: { $ref: "#/components/responses/Error" }
+  /session:
+    get:
+      operationId: getSession
+      summary: Tài khoản đang đăng nhập, 401 nếu chưa
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: login
+      summary: Đăng nhập và đặt cookie. 401 `invalid_credentials`, 429 `too_many_attempts`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: logout
+      responses:
+        "204": { description: Đã đăng xuất }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/articles:
+    get:
+      operationId: listAdminArticles
+      summary: Mọi bài, theo nội dung bản nháp, sửa gần nhất trước
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminArticleListItem" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createArticle
+      summary: Tạo bài nháp trống, thể loại essay
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminArticle" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/articles/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/ArticleId" }
+    get:
+      operationId: getAdminArticle
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminArticle" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/articles/{id}/draft:
+    parameters:
+      - { $ref: "#/components/parameters/ArticleId" }
+    put:
+      operationId: saveDraft
+      summary: Lưu bản nháp, không đổi trang công khai. 409 `draft_conflict` nếu nháp đã đổi ở nơi khác
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveDraftRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminArticle" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/articles/{id}/publish:
+    parameters:
+      - { $ref: "#/components/parameters/ArticleId" }
+    post:
+      operationId: publishArticle
+      summary: |
+        Đăng bản nháp hiện tại và cho hiện trên kệ. Đăng lại thì cập nhật bài, giữ ngày đăng đầu tiên.
+        Bỏ trống `slug`: lần đầu sinh từ tựa, các lần sau giữ nguyên. Slug trùng thì thêm hậu tố.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublishRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminArticle" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/articles/{id}/visibility:
+    parameters:
+      - { $ref: "#/components/parameters/ArticleId" }
+    put:
+      operationId: setVisibility
+      summary: Ẩn hoặc hiện lại bài đã đăng. 409 `not_published` nếu bài chưa đăng lần nào
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VisibilityRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminArticle" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/media:
+    post:
+      operationId: uploadMedia
+      summary: |
+        Tải một ảnh lên. Nhận JPEG, PNG, WebP, GIF. 413 `file_too_large`, 415 `unsupported_media`
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Đã lưu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    ArticleId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Lỗi
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string }
+    ErrorCode:
+      type: string
+      description: Mã ổn định để giao diện chọn câu hiển thị
+      enum:
+        - invalid_request
+        - unauthorized
+        - invalid_credentials
+        - forbidden_origin
+        - not_found
+        - draft_conflict
+        - not_published
+        - title_required
+        - invalid_slug
+        - invalid_body
+        - too_many_attempts
+        - file_too_large
+        - unsupported_media
+        - internal
+    Genre:
+      type: string
+      enum: [essay, memoir, critique, reportage, dev-blog, science, photography, video, graphics, infographic]
+    ArticleStatus:
+      type: string
+      enum: [draft, published, hidden]
+    ArticleNode:
+      type: object
+      description: Cây khối JSON của Tiptap. Server chỉ nhận loại khối, thuộc tính và địa chỉ đã biết
+      required: [type]
+      properties:
+        type: { type: string }
+        attrs: { type: object, additionalProperties: true }
+        content:
+          type: array
+          items: { $ref: "#/components/schemas/ArticleNode" }
+        text: { type: string }
+        marks:
+          type: array
+          items: { $ref: "#/components/schemas/ArticleMark" }
+    ArticleMark:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string }
+        attrs: { type: object, additionalProperties: true }
+    ArticleListItem:
+      type: object
+      required: [id, slug, title, genre, minutes, date, featured]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        genre: { $ref: "#/components/schemas/Genre" }
+        minutes: { type: integer }
+        date: { type: string, format: date, description: Ngày đăng đầu tiên theo giờ Việt Nam }
+        featured: { type: boolean }
+        lengthLabel: { type: string, description: Hiện thay số phút }
+    Article:
+      type: object
+      required: [id, slug, title, genre, minutes, date, featured, summary, body]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title: { type: string }
+        genre: { $ref: "#/components/schemas/Genre" }
+        minutes: { type: integer }
+        date: { type: string, format: date }
+        featured: { type: boolean }
+        lengthLabel: { type: string }
+        dropCap: { type: boolean, description: Vắng mặt thì theo chủ đề }
+        summary: { type: string }
+        coverUrl: { type: string }
+        body: { $ref: "#/components/schemas/ArticleNode" }
+    AdminArticleListItem:
+      type: object
+      required: [id, title, genre, minutes, featured, status, hasUnpublishedChanges, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string, description: Vắng mặt khi chưa đăng lần nào }
+        title: { type: string }
+        genre: { $ref: "#/components/schemas/Genre" }
+        minutes: { type: integer }
+        lengthLabel: { type: string }
+        featured: { type: boolean }
+        status: { $ref: "#/components/schemas/ArticleStatus" }
+        hasUnpublishedChanges: { type: boolean }
+        publishedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminArticle:
+      type: object
+      required: [id, status, hasUnpublishedChanges, draft]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        status: { $ref: "#/components/schemas/ArticleStatus" }
+        hasUnpublishedChanges: { type: boolean }
+        publishedAt: { type: string, format: date-time }
+        draft: { $ref: "#/components/schemas/Draft" }
+    Draft:
+      type: object
+      required: [title, genre, featured, summary, minutes, body, updatedAt]
+      properties:
+        title: { type: string }
+        genre: { $ref: "#/components/schemas/Genre" }
+        featured: { type: boolean }
+        dropCap: { type: boolean, description: Vắng mặt thì theo chủ đề }
+        summary: { type: string }
+        coverMediaId: { type: string }
+        lengthLabel: { type: string }
+        minutes: { type: integer, description: Server tính từ thân bài }
+        body: { $ref: "#/components/schemas/ArticleNode" }
+        updatedAt:
+          type: string
+          format: date-time
+          description: Giữ nguyên chuỗi này để gửi lại; đổi sang Date của JavaScript sẽ mất phần micro giây
+    SaveDraftRequest:
+      type: object
+      required: [title, genre, featured, summary, body, updatedAt]
+      properties:
+        title: { type: string, maxLength: 300, description: Được để trống khi còn là nháp }
+        genre: { $ref: "#/components/schemas/Genre" }
+        featured: { type: boolean }
+        dropCap: { type: boolean }
+        summary: { type: string, maxLength: 500 }
+        coverMediaId: { type: string }
+        lengthLabel: { type: string, maxLength: 40 }
+        body: { $ref: "#/components/schemas/ArticleNode" }
+        updatedAt: { type: string, format: date-time, description: Giá trị đã đọc hoặc nhận ở lần lưu trước }
+    PublishRequest:
+      type: object
+      required: [updatedAt]
+      properties:
+        slug: { type: string }
+        updatedAt: { type: string, format: date-time, description: Đăng đúng bản nháp này; đã đổi thì 409 }
+    VisibilityRequest:
+      type: object
+      required: [visible]
+      properties:
+        visible: { type: boolean }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    Session:
+      type: object
+      required: [username]
+      properties:
+        username: { type: string }
+    Media:
+      type: object
+      required: [id, url, mimeType, size, width, height]
+      properties:
+        id: { type: string }
+        url: { type: string, description: "Luôn là /media/<id>" }
+        mimeType: { type: string }
+        size: { type: integer }
+        width: { type: integer }
+        height: { type: integer }

@@ -1,0 +1,7 @@
+*
+!web
+!server
+web/node_modules
+web/dist
+**/.env
+server/internal/webui/dist
