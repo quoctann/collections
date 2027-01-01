@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { GENRE_IDS, GENRES, LENGTHS, TOPIC_IDS, TOPICS, type Length } from '@/shared/lib/books';
+import { GENRE_IDS, GENRES, TOPIC_IDS, TOPICS } from '@/shared/domain/genres';
+import { LENGTHS, type Length } from './filters';
 import type { Filters } from './filters';
 import { Chip, Switch } from '@/shared/ui/Controls';
 import { TopicIcon } from '@/shared/ui/TopicIcon';

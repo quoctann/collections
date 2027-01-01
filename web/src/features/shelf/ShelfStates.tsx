@@ -1,7 +1,8 @@
 import { savedArticles } from '@/shared/lib/savedArticles';
-import { isApiError } from '@/shared/api/client';
+import { explain } from '@/shared/api/explain';
 import { Button } from '@/shared/ui/Controls';
-import { Spine, type OpenBook } from '@/shared/ui/Spine';
+import { Spine } from '@/shared/ui/Spine';
+import type { OpenBook } from '@/shared/lib/readerContext';
 
 const SKELETON = [
   [57, 0, 100],
@@ -45,9 +46,7 @@ export function UnreachableShelf({
     <section className="grid max-w-[400px] justify-items-start gap-3.5 py-6">
       <h2 className="text-heading">Chưa tải được kệ sách</h2>
       <p role="alert" className="text-meta">
-        {isApiError(error)
-          ? 'Máy chủ chưa trả lời được. Thử lại sau ít phút.'
-          : 'Mất kết nối mạng.'}
+        {explain(error)}
         {saved.length > 0 && ' Bài bạn đã mở trước đó vẫn đọc được.'}
       </p>
       <Button primary onClick={onRetry}>

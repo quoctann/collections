@@ -1,128 +1,168 @@
 # Lệnh phát triển local. Chạy `make` để xem danh sách.
-# CI (làm ở P3) sẽ gọi cùng các lệnh này, nên sửa ở đây là đổi cả hai nơi.
-
-SHELL := bash
-.SHELLFLAGS := -euo pipefail -c
-.DEFAULT_GOAL := help
+#
+# - Không lệnh nào dựng hạ tầng. Postgres và S3 phải chạy sẵn, địa chỉ lấy từ server/.env.
+# - Đuôi -api chỉ chạy phần Go, đuôi -web chỉ chạy phần React. Không có đuôi thì chạy cả hai.
+# - Thêm lệnh mới thì thêm vào .PHONY và vào danh sách ở `help`.
 
 GOLANGCI_VERSION := v2.16.0
 GOLANGCI := $(CURDIR)/bin/golangci-lint-$(GOLANGCI_VERSION)
 
-# Atlas Community chạy trong container, phiên bản ghim ở compose.yaml
-export HOST_USER := $(shell id -u):$(shell id -g)
-ATLAS := docker compose run --rm atlas
-ATLAS_DIR := --dir 'file://migrations?format=goose'
-ATLAS_DEV_URL := postgres://postgres:dev@atlas-dev:5432/dev?sslmode=disable&search_path=public
-WEBUI_DIST := server/internal/webui/dist
+.PHONY: help setup \
+	dev dev-api dev-web \
+	migrate migration migration-hash user \
+	gen gen-api gen-web gen-check \
+	fmt fmt-api fmt-web \
+	lint lint-api lint-web \
+	test test-api test-web test-unit test-unit-api test-watch test-e2e check \
+	build build-web build-api image
 
-##@ Bắt đầu
+help:
+	@echo 'Bắt đầu'
+	@echo '  make setup                  Cài thư viện, công cụ và tạo server/.env nếu chưa có'
+	@echo '  make dev                    Chạy API (:8080) và web (:5173); có dev-api, dev-web'
+	@echo ''
+	@echo 'Dữ liệu'
+	@echo '  make migrate                Chạy các migration còn thiếu'
+	@echo '  make migration name=<ten>   Sinh migration từ server/schema.sql'
+	@echo '  make migration-hash         Cập nhật atlas.sum sau khi sửa tay migration'
+	@echo '  make user                   Tạo tài khoản đăng nhập'
+	@echo ''
+	@echo 'Code'
+	@echo '  make gen                    Sinh code từ OpenAPI và câu SQL; có gen-api, gen-web'
+	@echo '  make gen-check              Báo lỗi nếu code sinh ra khác bản đã commit (cho CI)'
+	@echo '  make fmt                    Định dạng code; có fmt-api, fmt-web'
+	@echo '  make lint                   Kiểm tra lỗi, định dạng và kiểu; có lint-api, lint-web'
+	@echo ''
+	@echo 'Kiểm thử'
+	@echo '  make test-unit              Test nhanh, không cần Postgres và S3'
+	@echo '  make test-watch             Tự chạy lại test của web khi sửa file'
+	@echo '  make test                   Toàn bộ test, cần Postgres và S3; có test-api, test-web'
+	@echo '  make test-e2e               Luồng chính trên trình duyệt, cần app đang chạy'
+	@echo '  make check                  lint và test, chạy trước khi mở pull request'
+	@echo ''
+	@echo 'Build'
+	@echo '  make build                  Build web rồi nhúng vào một binary ở bin/collections'
+	@echo '  make image                  Build image Docker'
 
-.PHONY: help
-help: ## Xem danh sách lệnh
-	@awk 'BEGIN {FS = ":.*## "} /^##@/ {printf "\n%s\n", substr($$0, 5)} /^[a-z0-9-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-.PHONY: setup
-setup: $(GOLANGCI) ## Cài thư viện và công cụ, tạo server/.env nếu chưa có
-	cd web && npm ci
+# ---------- Bắt đầu ----------
+
+setup: $(GOLANGCI)
+	npm ci --prefix web
 	cd server && go mod download
-	test -f server/.env || cp server/.env.example server/.env
+	@if [ ! -f server/.env ]; then cp server/.env.example server/.env; fi
 
+# Tự cài vào bin/ khi lệnh khác cần. Đổi GOLANGCI_VERSION thì lần chạy sau sẽ cài bản mới.
 $(GOLANGCI):
 	GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)
-	mv bin/golangci-lint $@
+	mv bin/golangci-lint $(GOLANGCI)
 
-.PHONY: up
-up: ## Bật Postgres và RustFS, chờ đến khi sẵn sàng
-	docker compose up -d --wait
+dev: migrate
+	$(MAKE) --jobs=2 dev-api dev-web
 
-.PHONY: down
-down: ## Tắt Postgres và RustFS, giữ nguyên dữ liệu
-	docker compose --profile tools down
-
-.PHONY: dev
-dev: up migrate ## Chạy cả web và API
-	$(MAKE) -j2 dev-api dev-web
-
-.PHONY: dev-api
-dev-api: ## Chỉ chạy API ở cổng 8080
+dev-api:
 	cd server && go run ./cmd/app serve
 
-.PHONY: dev-web
-dev-web: ## Chỉ chạy Vite, chuyển /api và /media sang cổng 8080
-	cd web && npm run dev
+dev-web:
+	npm run dev --prefix web
 
-##@ Dữ liệu
 
-.PHONY: migration
-migration: ## Sinh migration từ schema.sql, ví dụ: make migration name=add_media
-	@[[ "$(name)" =~ ^[a-z0-9_]+$$ ]] || { echo "Thiếu hoặc sai tên. Ví dụ: make migration name=add_media" >&2; exit 1; }
-	$(ATLAS) migrate diff $(name) $(ATLAS_DIR) --to file://schema.sql --dev-url '$(ATLAS_DEV_URL)'
+# ---------- Dữ liệu ----------
 
-.PHONY: migration-hash
-migration-hash: ## Cập nhật atlas.sum sau khi sửa tay migration
-	$(ATLAS) migrate hash $(ATLAS_DIR)
-
-.PHONY: migrate
-migrate: ## Chạy các migration còn thiếu
+migrate:
 	cd server && go run ./cmd/app migrate up
 
-.PHONY: user
-user: ## Tạo tài khoản đăng nhập
+migration:
+	@if [ -z "$(name)" ]; then echo 'Thiếu tên. Ví dụ: make migration name=add_media'; exit 1; fi
+	cd server && go run ./cmd/migration diff "$(name)"
+
+migration-hash:
+	cd server && go run ./cmd/migration hash
+
+user:
 	cd server && go run ./cmd/app user create
 
-##@ Code
 
-.PHONY: gen
-gen: ## Sinh code từ OpenAPI và SQL
-	cd server && go generate ./... && go tool sqlc generate
-	cd web && npm run gen
+# ---------- Code ----------
 
-.PHONY: gen-check
-gen-check: gen ## Dùng trong CI: báo lỗi nếu code sinh ra khác bản đã commit
-	@changes="$$(git status --porcelain -- server web)"; [[ -z "$$changes" ]] || { echo "Có thay đổi chưa commit sau khi sinh code:" >&2; echo "$$changes" >&2; exit 1; }
+gen: gen-api gen-web
 
-.PHONY: fmt
-fmt: $(GOLANGCI) ## Định dạng code
-	cd server && $(GOLANGCI) fmt && $(GOLANGCI) run --fix
-	cd web && npm run format
+gen-api:
+	cd server && go generate ./...
+	cd server && go tool sqlc generate
 
-.PHONY: lint
-lint: $(GOLANGCI) ## Kiểm tra lỗi, định dạng và kiểu
-	cd server && $(GOLANGCI) fmt --diff && go vet ./... && $(GOLANGCI) run
-	cd web && npm run lint && npm run format:check && npm run typecheck
+gen-web:
+	npm run gen --prefix web
 
-##@ Kiểm thử
+gen-check: gen
+	@if [ -n "$$(git status --porcelain -- server web)" ]; then \
+		echo 'Có thay đổi chưa commit sau khi sinh code:'; \
+		git status --short -- server web; \
+		exit 1; \
+	fi
 
-.PHONY: test-unit
-test-unit: ## Test nhanh, không cần Docker; dùng trong vòng TDD
-	cd server && go test -short ./...
-	cd web && npm run test
+fmt: fmt-api fmt-web
 
-.PHONY: test-watch
-test-watch: ## Tự chạy lại test của web khi sửa file
-	cd web && npm run test:watch
+fmt-api: $(GOLANGCI)
+	cd server && $(GOLANGCI) fmt
+	cd server && $(GOLANGCI) run --fix
 
-.PHONY: test
-test: ## Toàn bộ test, gồm Postgres và RustFS thật trong container
-	cd server && go test -race ./...
-	cd web && npm run test
+fmt-web:
+	npm run format --prefix web
 
-.PHONY: test-e2e
-test-e2e: ## Luồng chính trên trình duyệt
-	cd web && npm run test:e2e
+lint: lint-api lint-web
 
-.PHONY: check
-check: lint test ## Chạy trước khi mở pull request
+lint-api: $(GOLANGCI)
+	cd server && $(GOLANGCI) fmt --diff
+	cd server && go vet ./...
+	cd server && $(GOLANGCI) run
 
-##@ Build
+lint-web:
+	npm run lint --prefix web
+	npm run format:check --prefix web
+	npm run typecheck --prefix web
 
-.PHONY: build
-build: ## Build web rồi nhúng vào một binary ở bin/collections
-	cd web && npm run build
-	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
-	cp -R web/dist/. $(WEBUI_DIST)/
+
+# ---------- Kiểm thử ----------
+
+# -count=1 buộc Go chạy lại test. Go không nhận ra thay đổi trong api/ vì thư mục đó nằm ngoài
+# server/, nên có thể báo qua bằng kết quả cũ.
+
+test: test-api test-web
+
+test-api:
+	cd server && go test -race -count=1 ./...
+
+test-web:
+	npm run test --prefix web
+
+test-unit: test-unit-api test-web
+
+test-unit-api:
+	cd server && go test -short -count=1 ./...
+
+test-watch:
+	npm run test:watch --prefix web
+
+test-e2e:
+	npm run test:e2e --prefix web
+
+check: lint test
+
+
+# ---------- Build ----------
+
+# Web phải build trước vì Go nhúng kết quả của nó vào binary.
+build: build-web build-api
+
+# Thay bản build cũ trong thư mục Go nhúng, giữ lại .gitkeep vì file đó được commit.
+build-web:
+	npm run build --prefix web
+	find server/internal/webui/dist -mindepth 1 ! -name .gitkeep -delete
+	cp -R web/dist/. server/internal/webui/dist/
+
+build-api:
 	cd server && CGO_ENABLED=0 go build -trimpath -o ../bin/collections ./cmd/app
 
-.PHONY: image
-image: ## Build image giống CI
+image:
 	docker build -t collections:local .

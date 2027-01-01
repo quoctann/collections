@@ -4,7 +4,6 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -60,7 +59,7 @@ func (r *Repository) ListPublished(ctx context.Context) ([]domain.ShelfItem, err
 func (r *Repository) FindPublished(ctx context.Context, slug string) (domain.Published, error) {
 	row, err := r.q.FindPublished(ctx, slug)
 	if err != nil {
-		return domain.Published{}, notFound(err, "find published article")
+		return domain.Published{}, postgres.NotFound(err, domain.ErrNotFound, "find published article")
 	}
 
 	content, err := toContent(row.ArticleContent)
@@ -107,7 +106,7 @@ func (r *Repository) List(ctx context.Context) ([]domain.DeskItem, error) {
 func (r *Repository) Get(ctx context.Context, id uuid.UUID) (domain.Article, error) {
 	row, err := r.q.GetArticle(ctx, id)
 	if err != nil {
-		return domain.Article{}, notFound(err, "get article")
+		return domain.Article{}, postgres.NotFound(err, domain.ErrNotFound, "get article")
 	}
 
 	draft, err := toContent(row.ArticleContent)
@@ -206,7 +205,7 @@ func (r *Repository) Publish(ctx context.Context, id uuid.UUID, readAt time.Time
 
 		current, err := q.LockDraft(ctx, id)
 		if err != nil {
-			return notFound(err, "lock draft")
+			return postgres.NotFound(err, domain.ErrNotFound, "lock draft")
 		}
 
 		if !current.Equal(readAt) {
@@ -274,14 +273,6 @@ func toContent(row db.ArticleContent) (domain.Content, error) {
 		Body:         body,
 		UpdatedAt:    row.UpdatedAt,
 	}, nil
-}
-
-func notFound(err error, action string) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.ErrNotFound
-	}
-
-	return fmt.Errorf("%s: %w", action, err)
 }
 
 func deref[T any](p *T) T {

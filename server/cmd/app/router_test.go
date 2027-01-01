@@ -20,11 +20,11 @@ import (
 	"go.uber.org/zap"
 
 	articleapp "github.com/quoctann/collections/server/internal/article/app"
-	"github.com/quoctann/collections/server/internal/article/apptest"
+	articletest "github.com/quoctann/collections/server/internal/article/apptest"
 	authapp "github.com/quoctann/collections/server/internal/auth/app"
-	"github.com/quoctann/collections/server/internal/auth/authtest"
+	authtest "github.com/quoctann/collections/server/internal/auth/apptest"
 	mediaapp "github.com/quoctann/collections/server/internal/media/app"
-	"github.com/quoctann/collections/server/internal/media/mediatest"
+	mediatest "github.com/quoctann/collections/server/internal/media/apptest"
 )
 
 const (
@@ -44,7 +44,9 @@ func newSite(t *testing.T) *site {
 	t.Helper()
 	s := &site{t: t}
 
-	auth := authapp.NewService(authtest.NewMemory(), time.Now)
+	accounts := authtest.NewMemory()
+
+	auth := authapp.NewService(accounts, accounts, time.Now)
 	if err := auth.CreateUser(context.Background(), "tan", password); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,7 @@ func newSite(t *testing.T) *site {
 	var err error
 
 	s.handler, err = newRouter(siteURL, nil, zap.NewNop(), services{
-		articles: articleapp.NewService(apptest.NewMemory()),
+		articles: articleapp.NewService(articletest.NewMemory()),
 		auth:     auth,
 		media:    mediaapp.NewService(mediatest.NewRepository(), mediatest.NewStorage()),
 		ready:    func(context.Context) error { return s.ready },
@@ -74,12 +76,15 @@ type response struct {
 }
 
 func (s *site) send(r *http.Request) response {
+	s.t.Helper()
+
 	if s.cookie != nil {
 		r.AddCookie(s.cookie)
 	}
 
 	w := httptest.NewRecorder()
 	s.handler.ServeHTTP(w, r)
+	checkContract(s.t, r, w)
 
 	return response{w, s.t}
 }

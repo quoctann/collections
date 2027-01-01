@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { MarkedTitle } from '@/shared/ui/MarkedTitle';
-import { topicOf, type Book } from '@/shared/lib/books';
+import { topicOf } from '@/shared/domain/genres';
+import type { Book } from '@/shared/domain/books';
 
 const EASE = 'cubic-bezier(.3,.7,.2,1)';
 const FLIPPED = 'rotateY(-92deg)';

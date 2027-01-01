@@ -15,7 +15,6 @@ import (
 func TestQueries_AppearInsideTheTraceOfTheRequest(t *testing.T) {
 	pool := postgrestest.New(t)
 
-	// Only now: starting the container makes spans too
 	spans := tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(trace.NewTracerProvider(trace.WithSpanProcessor(spans)))
 

@@ -1,4 +1,4 @@
-import { TOPIC_IDS, TOPICS, type Topic } from '@/shared/lib/books';
+import { TOPIC_IDS, TOPICS, type Topic } from '@/shared/domain/genres';
 import { TopicIcon } from '@/shared/ui/TopicIcon';
 
 /** The topics on a phone. A wide screen has them in the filter panel. */

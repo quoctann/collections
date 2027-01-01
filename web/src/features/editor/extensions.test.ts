@@ -1,7 +1,8 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { toStoredDoc } from '@/shared/article/storedDoc';
+import { toStoredDoc } from '@/features/editor/draft/storedDoc';
 import type { ArticleNode } from '@/shared/article/types';
+import { articleContract } from '@/shared/test/contract';
 import { doc, paragraph } from '@/shared/test/fixtures';
 import { createExtensions } from './extensions';
 
@@ -102,5 +103,48 @@ describe('a quotation', () => {
     caret('Gió', 'before');
     press('Backspace');
     expect(body()[0]).toEqual(paragraph('Gió'));
+  });
+});
+
+describe('blocks the server is tested with', () => {
+  const { blocks } = articleContract;
+
+  const typesIn = (node: ArticleNode): string[] => [
+    node.type,
+    ...(node.marks ?? []).map((mark) => mark.type),
+    ...(node.content ?? []).flatMap(typesIn),
+  ];
+
+  const attrsIn = (node: ArticleNode): string[] => [
+    ...[node, ...(node.marks ?? [])].flatMap(({ type, attrs }) =>
+      Object.keys(attrs ?? {}).map((name) => `${type}.${name}`),
+    ),
+    ...(node.content ?? []).flatMap(attrsIn),
+  ];
+
+  it.each(blocks)('$name: comes out of the editor as it went in', ({ body: stored }) => {
+    open(stored);
+    expect(body()).toEqual(stored.content);
+  });
+
+  // A new block or attribute needs a case in api/contract/article.json, which the server then has to accept
+  it('cover everything the editor can write', () => {
+    open(doc(paragraph('')));
+    const { nodes, marks } = editor.schema;
+    const types = Object.values({ ...nodes, ...marks });
+
+    const sent = types.flatMap(({ name, spec }) =>
+      attrsIn(
+        toStoredDoc({
+          type: name,
+          attrs: Object.fromEntries(Object.keys(spec.attrs ?? {}).map((attr) => [attr, 'x'])),
+        }),
+      ),
+    );
+
+    const covered = blocks.map((b) => b.body);
+
+    expect(covered.flatMap(typesIn)).toEqual(expect.arrayContaining(types.map((t) => t.name)));
+    expect(covered.flatMap(attrsIn)).toEqual(expect.arrayContaining(sent));
   });
 });

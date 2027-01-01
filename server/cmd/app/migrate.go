@@ -18,7 +18,7 @@ func migrateCommand() *cobra.Command {
 				return err
 			}
 
-			pool, err := postgres.Open(cmd.Context(), c.URL)
+			pool, err := postgres.Open(cmd.Context(), c)
 			if err != nil {
 				return err
 			}

@@ -3,7 +3,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -21,7 +20,10 @@ type Repository struct {
 	q    *db.Queries
 }
 
-var _ app.Repository = (*Repository)(nil)
+var (
+	_ app.UserStore    = (*Repository)(nil)
+	_ app.SessionStore = (*Repository)(nil)
+)
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{
@@ -33,7 +35,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository {
 func (r *Repository) FindUser(ctx context.Context, username string) (app.User, error) {
 	row, err := r.q.FindUser(ctx, username)
 	if err != nil {
-		return app.User{}, translate(err, app.ErrUserNotFound, "find user")
+		return app.User{}, postgres.NotFound(err, app.ErrUserNotFound, "find user")
 	}
 
 	return app.User{
@@ -69,7 +71,7 @@ func (r *Repository) SetPassword(ctx context.Context, username, hash string) err
 			PasswordHash: hash,
 		})
 		if err != nil {
-			return translate(err, app.ErrUserNotFound, "set password")
+			return postgres.NotFound(err, app.ErrUserNotFound, "set password")
 		}
 
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
@@ -111,7 +113,7 @@ func (r *Repository) FindSession(ctx context.Context, tokenHash []byte, now time
 		At:        now,
 	})
 	if err != nil {
-		return app.User{}, translate(err, app.ErrUnauthorized, "find session")
+		return app.User{}, postgres.NotFound(err, app.ErrUnauthorized, "find session")
 	}
 
 	return app.User{
@@ -126,12 +128,4 @@ func (r *Repository) DeleteSession(ctx context.Context, tokenHash []byte) error 
 	}
 
 	return nil
-}
-
-func translate(err, missing error, action string) error {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return missing
-	}
-
-	return fmt.Errorf("%s: %w", action, err)
 }

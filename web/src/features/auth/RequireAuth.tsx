@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { explain } from '@/shared/api/explain';
 import { sessionQuery } from '@/shared/api/session';
 import { Button } from '@/shared/ui/Controls';
 
 /** The door to the writing pages. The server checks again on every request. */
 export function RequireAuth() {
-  const { data: session, isPending, refetch } = useQuery(sessionQuery);
+  const { data: session, error, isPending, refetch } = useQuery(sessionQuery);
   const { pathname, search } = useLocation();
 
   if (session) {
@@ -25,7 +26,7 @@ export function RequireAuth() {
       ) : (
         <>
           <p role="alert" className="text-meta">
-            Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại.
+            {explain(error)}
           </p>
           <Button primary onClick={() => void refetch()}>
             Thử lại

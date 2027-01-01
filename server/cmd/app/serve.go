@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 	"go.opentelemetry.io/otel"
 	"go.uber.org/zap"
@@ -78,55 +79,83 @@ func serve(ctx context.Context, c config.Server) error {
 		}
 	}()
 
-	pool, err := postgres.Open(ctx, c.URL)
+	stores, err := openStores(ctx, c)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
+	defer stores.pool.Close()
 
-	storage, err := s3.New(s3.Config{
-		Endpoint:  c.Endpoint,
-		Region:    c.Region,
-		Bucket:    c.Bucket,
-		AccessKey: c.AccessKey,
-		SecretKey: c.SecretKey,
+	router, err := newRouter(publicURL, c.TrustedProxies, log, newServices(stores))
+	if err != nil {
+		return err
+	}
+
+	return run(ctx, newServer(c.Addr, router), log)
+}
+
+// stores is everything outside this process that keeps data.
+type stores struct {
+	pool  *pgxpool.Pool
+	files *s3.Storage
+}
+
+// openStores leaves nothing open when it fails. The caller closes the pool.
+func openStores(ctx context.Context, c config.Server) (stores, error) {
+	files, err := s3.New(s3.Config{
+		Endpoint:  c.S3.Endpoint,
+		Region:    c.S3.Region,
+		Bucket:    c.S3.Bucket,
+		AccessKey: c.S3.AccessKey,
+		SecretKey: c.S3.SecretKey,
 	})
 	if err != nil {
-		return err
+		return stores{}, err
 	}
 
-	if c.CreateBucket {
-		if err := storage.EnsureBucket(ctx); err != nil {
-			return err
+	if c.S3.CreateBucket {
+		if err := files.EnsureBucket(ctx); err != nil {
+			return stores{}, err
 		}
 	}
 
-	router, err := newRouter(publicURL, c.TrustedProxies, log, services{
-		articles: articleapp.NewService(articlepg.NewRepository(pool)),
-		auth:     authapp.NewService(authpg.NewRepository(pool), time.Now),
-		media:    mediaapp.NewService(mediapg.NewRepository(pool), storage),
+	pool, err := postgres.Open(ctx, c.Database)
+	if err != nil {
+		return stores{}, err
+	}
+
+	return stores{
+		pool:  pool,
+		files: files,
+	}, nil
+}
+
+// newServices joins each feature to its stores.
+func newServices(s stores) services {
+	accounts := authpg.NewRepository(s.pool)
+
+	return services{
+		articles: articleapp.NewService(articlepg.NewRepository(s.pool)),
+		auth:     authapp.NewService(accounts, accounts, time.Now),
+		media:    mediaapp.NewService(mediapg.NewRepository(s.pool), s.files),
 		ready: func(ctx context.Context) error {
 			ctx, cancel := context.WithTimeout(ctx, readyTimeout)
 			defer cancel()
 
-			return pool.Ping(ctx)
+			return s.pool.Ping(ctx)
 		},
 		dist: webui.Dist(),
-	})
-	if err != nil {
-		return err
 	}
+}
 
-	server := &http.Server{
-		Addr:              c.Addr,
-		Handler:           router,
+func newServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       2 * time.Minute,
 		WriteTimeout:      2 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
-
-	return run(ctx, server, log)
 }
 
 // run serves until ctx ends, then lets the requests in progress finish.

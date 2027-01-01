@@ -14,5 +14,7 @@ export const articleContract = read('article.json') as {
   readingMinutes: { name: string; minutes: number; body: ArticleNode }[];
   links: Addresses;
   images: Addresses;
+  /** Every block and mark there is, the way the web app sends it. */
+  blocks: { name: string; body: ArticleNode }[];
 };
 export const routesContract = read('routes.json') as { pages: string[] };

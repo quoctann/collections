@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { articleListQuery, articleQuery } from '@/shared/api/articles';
 import { isApiError } from '@/shared/api/client';
 import { forgetArticle, saveArticle, savedArticles } from '@/shared/lib/savedArticles';
 import { NotFoundPage } from '@/shared/ui/NotFoundPage';
-import type { ReaderContext } from '@/shared/ui/Spine';
+import { useReaderContext } from '@/shared/lib/readerContext';
 import { Reader } from './Reader';
 import { Waiting } from './Waiting';
 
@@ -16,7 +16,7 @@ export function ReaderPage() {
   const client = useQueryClient();
   const { data, error, refetch } = useQuery(articleQuery(slug));
   const { data: books = [] } = useQuery(articleListQuery);
-  const { onClose } = useOutletContext<ReaderContext>();
+  const { onClose } = useReaderContext();
   const isGone = isApiError(error, 'not_found');
 
   useEffect(() => {

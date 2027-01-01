@@ -1,25 +1,12 @@
 import type { MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import {
-  genreName,
-  lengthOf,
-  spineHeight,
-  spineOffset,
-  topicOf,
-  TOPICS,
-  type Book,
-} from '@/shared/lib/books';
+import { genreName, topicOf, TOPICS } from '@/shared/domain/genres';
+import { lengthOf, type Book } from '@/shared/domain/books';
+import { spineHeight, spineOffset } from '@/shared/ui/spineShape';
+import type { OpenBook } from '@/shared/lib/readerContext';
 import { useBookmarks } from '@/shared/lib/bookmarks';
 import { MarkedTitle } from './MarkedTitle';
 import { TopicIcon } from './TopicIcon';
-
-export type OpenBook = (book: Book, spine: Element) => void;
-
-/** What the shelf gives the page of an open book. */
-export interface ReaderContext {
-  onOpen: OpenBook;
-  onClose: (book: Book) => void;
-}
 
 interface Props {
   book: Book;

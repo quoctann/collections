@@ -96,6 +96,11 @@ type articleContract struct {
 	}
 
 	Links, Images addresses
+
+	Blocks []struct {
+		Name string
+		Body domain.Node
+	}
 }
 
 func TestReadingMinutes_SameAsTheWebApp(t *testing.T) {
@@ -190,20 +195,27 @@ func TestExcerpt_UsesProseAndCutsAtAWord(t *testing.T) {
 	}
 }
 
-func TestCheckBody_AcceptsEveryBlockTheEditorWrites(t *testing.T) {
+func TestCheckBody_AcceptsEveryBlockTheWebAppSends(t *testing.T) {
+	var c articleContract
+
+	contract(t, "article.json", &c)
+
+	if len(c.Blocks) == 0 {
+		t.Fatal("no case")
+	}
+
+	for _, test := range c.Blocks {
+		if err := domain.CheckBody(test.Body); err != nil {
+			t.Errorf("%s: %v", test.Name, err)
+		}
+	}
+}
+
+// The editor adds these for itself. The web app leaves them out, but a draft that has them is fine.
+func TestCheckBody_AcceptsWhatTheEditorAddsForItself(t *testing.T) {
 	doc := body(t, `{"type":"doc","content":[
-	 {"type":"paragraph"},
 	 {"type":"paragraph","content":[
-	   {"type":"text","text":"đậm","marks":[{"type":"bold"},{"type":"italic"},{"type":"strike"},{"type":"code"}]},
-	   {"type":"hardBreak"},
-	   {"type":"text","text":"link","marks":[{"type":"link","attrs":{"href":"https://vi.wikipedia.org","target":"_blank","rel":"noopener","class":null}}]},
-	   {"type":"note","attrs":{"text":"chú"}}]},
-	 {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Mục"}]},
-	 {"type":"quote","content":[{"type":"paragraph"},{"type":"quoteSource","content":[{"type":"text","text":"Ngoại"}]}]},
-	 {"type":"figure","attrs":{"src":"/media/0af3","alt":"","size":"full","width":1600,"height":900},"content":[{"type":"text","text":"Chú thích"}]},
-	 {"type":"horizontalRule"},
-	 {"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"x := 1"}]},
-	 {"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph"},{"type":"bulletList","content":[{"type":"listItem","content":[{"type":"paragraph"}]}]}]}]},
+	   {"type":"text","text":"link","marks":[{"type":"link","attrs":{"href":"https://vi.wikipedia.org","target":"_blank","rel":"noopener","class":null}}]}]},
 	 {"type":"orderedList","attrs":{"start":3,"type":null},"content":[{"type":"listItem","content":[{"type":"paragraph"}]}]},
 	 {"type":"table","content":[{"type":"tableRow","content":[
 	   {"type":"tableHeader","attrs":{"colspan":1,"rowspan":1,"colwidth":null},"content":[{"type":"paragraph"}]},

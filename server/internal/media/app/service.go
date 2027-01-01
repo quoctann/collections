@@ -22,7 +22,6 @@ import (
 )
 
 var (
-	ErrNotFound    = errors.New("media not found")
 	ErrTooLarge    = errors.New("file is too large")
 	ErrUnsupported = errors.New("file type is not supported")
 )
@@ -40,19 +39,6 @@ type Media struct {
 	Width      int
 	Height     int
 	CreatedAt  time.Time
-}
-
-// Repository returns ErrNotFound for unknown media.
-type Repository interface {
-	Create(ctx context.Context, m Media) error
-	Find(ctx context.Context, id string) (Media, error)
-}
-
-// Storage keeps the files. Open allows seeking, so parts of a file can be served.
-type Storage interface {
-	Put(ctx context.Context, key, mimeType string, data []byte) error
-	Open(ctx context.Context, key string) (io.ReadSeekCloser, error)
-	Delete(ctx context.Context, key string) error
 }
 
 type Service struct {

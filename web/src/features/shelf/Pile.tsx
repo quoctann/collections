@@ -1,4 +1,6 @@
-import { spineOffset, topicOf, type Book, type Topic } from '@/shared/lib/books';
+import { spineOffset } from '@/shared/ui/spineShape';
+import { topicOf, type Topic } from '@/shared/domain/genres';
+import type { Book } from '@/shared/domain/books';
 
 /** Older books squeezed into strips, one strip per book. The whole pile is a single button. */
 export function Pile({

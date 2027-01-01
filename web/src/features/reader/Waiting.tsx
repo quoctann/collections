@@ -1,4 +1,5 @@
-import { topicOf, type Book } from '@/shared/lib/books';
+import { topicOf } from '@/shared/domain/genres';
+import type { Book } from '@/shared/domain/books';
 import { Button } from '@/shared/ui/Controls';
 import { MarkedTitle } from '@/shared/ui/MarkedTitle';
 

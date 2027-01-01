@@ -14,7 +14,8 @@ import (
 func TestRepository_KeepsUsersAndSessions(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()
-	s := app.NewService(postgres.NewRepository(postgrestest.New(t)), func() time.Time { return now })
+	repo := postgres.NewRepository(postgrestest.New(t))
+	s := app.NewService(repo, repo, func() time.Time { return now })
 
 	const password = "một mật khẩu đủ dài"
 

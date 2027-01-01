@@ -1,6 +1,7 @@
 # Kiến trúc Collections (P1)
 
 Tài liệu tham chiếu cho người và agent xây dựng từ P2 trở đi. Chốt ngày 29/12/2026.
+File này mô tả những gì đang có; việc chưa làm nằm ở [roadmap.md](roadmap.md).
 
 ## Tổng quan
 
@@ -45,13 +46,11 @@ api/
   contract/                 # dữ liệu test chung cho logic có ở cả Go và TypeScript
 web/                        # React
 server/                     # Go
-deploy/                     # manifest k3s (P3, chưa có)
 docs/
   design-system/            # quy tắc giao diện và token
+  roadmap.md                # việc chưa làm
 Makefile                    # mọi lệnh dùng khi phát triển
-compose.yaml                # Postgres và RustFS khi phát triển
 Dockerfile
-.github/workflows/          # P3, chưa có
 ```
 
 ### Lệnh phát triển
@@ -60,7 +59,7 @@ Chạy `make` để xem danh sách. Khi có CI (P3), CI gọi cùng các lệnh 
 
 | Khi | Lệnh |
 |---|---|
-| Lần đầu | `make setup`, `make up`, `make migrate`, `make user` |
+| Lần đầu | `make setup`, điền `server/.env`, `make migrate`, `make user` |
 | Làm việc hằng ngày | `make dev` |
 | Đang viết code theo TDD | `make test-unit`, `make test-watch` |
 | Đổi OpenAPI hoặc query | `make gen` |
@@ -68,7 +67,37 @@ Chạy `make` để xem danh sách. Khi có CI (P3), CI gọi cùng các lệnh 
 | Trước khi mở pull request | `make check` |
 
 `make setup` cài thư viện, golangci-lint (vào `bin/`) và tạo `server/.env` từ `server/.env.example`.
-sqlc và oapi-codegen ghim bằng `go tool` trong `go.mod`. Atlas chạy bằng container, phiên bản ghim ở `compose.yaml`.
+sqlc và oapi-codegen ghim bằng `go tool` trong `go.mod`. Atlas là công cụ dòng lệnh chạy bằng container, phiên bản ghim ở
+`server/cmd/migration/main.go`.
+
+### Hạ tầng khi phát triển
+
+`make` và test chỉ **nối vào** Postgres và S3 đang chạy, theo `server/.env`. Không lệnh nào dựng hạ tầng, và repo không có
+file compose. Trên máy dev, hai dịch vụ này là container dùng chung cho mọi app:
+
+| Dịch vụ | Container | Địa chỉ |
+|---|---|---|
+| Postgres 17 | `local-pg` | `localhost:5432` |
+| RustFS 1.1.0 | `local-rustfs` | `localhost:9000` |
+
+Container đang dừng thì bật lại bằng `docker start local-pg local-rustfs`. Máy mới chưa có RustFS thì tạo một lần:
+
+```sh
+docker run -d --name local-rustfs -p 127.0.0.1:9000:9000 -v local_rustfs_data:/data \
+  -e RUSTFS_ACCESS_KEY=local -e RUSTFS_SECRET_KEY=local-rustfs-only -e RUSTFS_OBS_LOG_DIRECTORY= \
+  rustfs/rustfs:1.1.0
+```
+
+- Postgres khai báo bằng từng biến `DATABASE_*`; code ghép thành địa chỉ và tự escape mật khẩu.
+- Test dùng chung cấu hình với app, nhưng mỗi test tự tạo rồi xóa database `collections_test_<hex>` và bucket
+  `collections-test-<ngẫu nhiên>`. Không test nào chạm vào database hay bucket `collections`.
+- `make migration` cũng tạo rồi xóa một database trống `collections_atlas_<hex>` cho Atlas.
+- Test bị ngắt giữa chừng có thể để sót. Liệt kê bằng lệnh dưới, rồi xóa từng cái bằng `dropdb`:
+
+```sh
+docker exec local-pg psql -U postgres -Atc \
+  "select datname from pg_database where datname ~ '^collections_(test|atlas)_[0-9a-f]+$'"
+```
 
 ## Frontend
 
@@ -81,11 +110,25 @@ web/src/
     shelf/  reader/  editor/  media/  auth/
   shared/
     api/                    # client và kiểu sinh từ OpenAPI
+    domain/                 # thể loại, chủ đề, cuốn sách
     article/                # hiển thị khối bài viết, reader và editor cùng dùng
     ui/  lib/  theme/
 ```
 
+`editor` lớn nhất nên chia tiếp:
+
+```text
+features/editor/
+  api.ts  messages.ts       # gọi API; câu báo lỗi theo mã
+  list/                     # danh sách bài
+  draft/                    # bản nháp: mở, lưu, giữ bản dự phòng trên máy
+  compose/                  # màn hình viết; toolbar/ tách theo loại khối
+  publish/                  # bảng đăng bài
+  extensions/               # mở rộng Tiptap
+```
+
 Import đi một chiều: `app → features → shared`. Feature không import feature khác; ESLint chặn việc này.
+Hai feature cần nói chuyện thì khai báo giao ước ở `shared`, như `shared/lib/readerContext.ts` giữa kệ sách và trang đọc.
 
 ### State đặt ở đâu
 
@@ -101,6 +144,7 @@ Không chép dữ liệu API vào Zustand. Mỗi feature có store riêng nếu 
 
 ### Quy ước
 
+- Query key gốc ở `shared/api/keys.ts`. Câu báo lỗi đi qua `explain` ở `shared/api/explain.ts`; feature chỉ thêm câu cho mã lỗi của mình.
 - Prettier dùng cấu hình theo AirBnB (100 cột, có dấu chấm phẩy, nháy đơn, dấu phẩy cuối), kèm plugin sắp thứ tự
   class Tailwind.
 - ESLint lo lỗi, ranh giới import và các quy tắc AirBnB giúp dễ đọc: luôn có `{}`, không lồng toán tử ba ngôi,
@@ -141,16 +185,18 @@ Quy tắc và token lấy từ artifact phiên bản `1798549508-eff8`, ngày 29
 ```text
 server/
   cmd/app/                  # Cobra: serve, migrate, user; nối dependency
+  cmd/migration/            # công cụ khi phát triển: chạy Atlas để sinh migration
   schema.sql                # schema mong muốn, đầu vào của Atlas
   migrations/               # file goose do Atlas sinh, kèm atlas.sum
   sqlc.yaml
   internal/
     article/
       domain/               # entity và quy tắc
-      app/                  # use case và port (interface)
+      app/                  # use case; port.go khai báo các interface cần
       adapter/http/         # handler Gin, DTO
       adapter/postgres/     # queries/, db/ (sinh ra), repository
-    media/  auth/           # app và adapter; kiểu dữ liệu nằm luôn trong app
+      apptest/              # bản trong bộ nhớ của các port, cho test nhanh
+    media/  auth/           # cùng cách chia; kiểu dữ liệu nằm luôn trong app
     boundaries_test.go      # chặn feature import nhau
     platform/               # config, logger, tracing, postgres, httpserver
     webui/                  # nhúng dist, chèn meta
@@ -158,14 +204,18 @@ server/
 
 ### Ranh giới
 
+- Mọi feature dùng chung tên thư mục: `app`, `adapter/http`, `adapter/postgres`, không lặp tên feature. Nơi nối nhiều
+  feature là `cmd/app` thì import bằng alias `<feature><tầng>`: `articleapp`, `articlehttp`, `articlepg`, `articletest`.
+  `importas` kiểm tra tên alias.
 - `domain` không import Gin, pgx, zap hay code sinh ra. `app` chỉ biết `domain` và các port.
 - `media` và `auth` ít quy tắc nên chưa có `domain`. Tách ra khi có quy tắc riêng cần test độc lập.
 - Struct của sqlc không ra khỏi `adapter/postgres`; DTO không ra khỏi `adapter/http`.
 - Chỉ tạo interface ở ranh giới thật: DB, object storage, OAuth, hoặc feature khác.
 - Feature không import nhau; `internal/boundaries_test.go` tự kiểm tra cả feature mới. Bên cần khai báo interface nhỏ, `cmd/app` truyền bên cung cấp vào.
 - `platform` chỉ chứa hạ tầng, không chứa nghiệp vụ và không import feature.
-- Logic buộc phải có ở cả Go và TypeScript (số phút đọc, địa chỉ link và ảnh, route cấp một) thì
-  test chung bằng dữ liệu trong `api/contract/`.
+- Logic buộc phải có ở cả Go và TypeScript (số phút đọc, địa chỉ link và ảnh, khối bài viết, route cấp một) thì
+  test chung bằng dữ liệu trong `api/contract/`. Thêm khối hoặc thuộc tính mới vào trình soạn thì thêm case vào `blocks`
+  trong `article.json`; thiếu là test của web báo.
 - Chấp nhận lặp lại ít code. Chỉ tách dùng chung khi có 2-3 nơi cần cùng một thứ vì cùng một lý do.
 
 ### Định dạng code Go
@@ -211,7 +261,8 @@ sql:
 4. `collections migrate up` chạy migration bằng goose; file được nhúng trong binary.
 
 Dùng **Atlas Community** (Apache 2.0), không dùng bản mặc định vì bản đó theo giấy phép riêng của Ariga.
-Image là `arigaio/atlas:<phiên bản>-community`, `make migration` tự gọi nên không cần cài trên máy.
+Image là `arigaio/atlas:<phiên bản>-community`, `make migration` tự gọi nên không cần cài trên máy. Cấu hình nằm ở
+`server/atlas.hcl`.
 
 - Bản Community không quản lý extension, view, function và trigger. Khi cần, ví dụ `unaccent`,
   viết tay file goose.
@@ -270,18 +321,6 @@ media   id, storage_key (unique), kind, mime_type, size, width, height, status, 
 - MVP tải ảnh lên qua Go. Server kiểm tra loại file theo nội dung và giới hạn dung lượng.
 
 Chuyển sang R2: chép toàn bộ object, giữ nguyên `storage_key`, rồi đổi cấu hình.
-
-### Hướng mở rộng cho video
-
-MVP **không** triển khai video. Các điểm giữ sẵn:
-
-- `media.kind` và `media.status` đủ chỗ cho loại `video` và trạng thái đang xử lý.
-- Khối `video` sau này chỉ trỏ tới `media`, không chứa địa chỉ file phát.
-- Trình soạn chưa cho chọn thể loại `video` đến khi có khối này.
-
-Khi làm: trình duyệt tải thẳng file gốc lên storage bằng địa chỉ ký sẵn; một tiến trình riêng, ví dụ
-`collections worker`, chuyển mã thành HLS nhiều mức chất lượng; hàng đợi có thể nằm trong Postgres.
-Lúc đó cân nhắc R2 và CDN để băng thông không dồn vào node.
 
 ## Bài viết và link chia sẻ
 
@@ -360,42 +399,6 @@ Khi cần tìm trong thân bài thì dùng `unaccent` của Postgres.
 `server/internal/webui/dist` trước khi build Go. Repo giữ sẵn một file trống ở đó
 để `go build` và `go test` chạy được khi chưa build web.
 
-### Khi cần tách frontend
-
-Chỉ `webui` biết đến frontend, và React chỉ nói chuyện với Go qua `/api`. Khi tách:
-
-1. Đưa `/assets/*` sang nơi phục vụ file tĩnh khác.
-2. Giữ HTML của bài viết đi qua Go để link chia sẻ còn khung xem trước.
-3. Giữ cùng tên miền qua ingress để cookie đăng nhập không phải đổi.
-
-## CI/CD
-
-Phần này làm ở P3, hiện chưa có trong repo.
-
-**Pull request:** chạy lint, kiểm tra kiểu, test và build cho cả hai phía. Sinh lại code từ OpenAPI
-và sqlc; nếu khác với bản đã commit thì báo lỗi.
-
-**Merge vào `master`:**
-
-1. Build image, gắn tag theo commit và đẩy lên GHCR.
-2. Cập nhật tag trong `deploy/`. Commit này không kích hoạt build lại.
-3. Flux trong k3s kéo thay đổi về. Không cần mở API của cụm ra Internet.
-4. Init container chạy `collections migrate up` trước khi phiên bản mới nhận request.
-
-Quay lại phiên bản cũ bằng cách revert commit đổi tag. Secret trong repo được mã hóa bằng SOPS.
-
-### Dữ liệu trên một node
-
-Postgres và RustFS mỗi thứ một StatefulSet một bản chạy, ghim phiên bản image. Chấp nhận website
-ngừng khi node hỏng, nhưng **không chấp nhận mất dữ liệu**: cả hai nằm chung một máy nên bản sao lưu
-phải ở ngoài máy đó.
-
-- Dùng job sao lưu đang chạy sẵn, không dựng thêm. Khi triển khai, đưa database `collections`
-  và bucket RustFS của dự án vào job này.
-- Sao lưu Postgres trước, object sau, để mọi ảnh mà DB nhắc tới đều có trong bản sao.
-- Giữ nhiều ngày; xóa object ở RustFS không xóa ngay bản sao.
-- Phải thử khôi phục cả Postgres lẫn ảnh thành công trước khi ra mắt.
-
 ## Kiểm thử
 
 ### TDD
@@ -416,16 +419,18 @@ Test khóa hành vi trước, code viết sau. Với mỗi hành vi:
 - Không cần TDD cho code sinh ra, cấu hình, manifest và phần chỉ có trình bày. So giao diện với design system.
 
 Bắt đầu một feature từ `domain` và `app` với port giả, rồi adapter, cuối cùng là giao diện.
-Test cần container thì bỏ qua khi chạy `go test -short`, để vòng TDD luôn nhanh.
+Test cần Postgres hoặc S3 thì bỏ qua khi chạy `go test -short`, để vòng TDD luôn nhanh. Khi chạy đủ mà thiếu cấu hình thì
+test báo lỗi, không lặng lẽ bỏ qua.
 
 ### Phạm vi
 
 | Phần | Cách kiểm |
 |---|---|
 | `domain`, `app` | Go test, port giả |
-| `adapter/postgres` | Go test với Postgres thật trong container |
-| `media/adapter/s3` | Go test với RustFS trong container |
+| `adapter/postgres` | Go test với Postgres thật, mỗi test một database riêng |
+| `media/adapter/s3` | Go test với RustFS thật, mỗi lượt một bucket riêng |
 | `auth` | Sai mật khẩu, session hết hạn, giới hạn số lần thử, API viết từ chối khi chưa đăng nhập |
+| `cmd/app` | Mọi response của API trong test và danh sách route phải khớp `api/openapi.yaml` |
 | `webui` | Meta, escape, 301, 404 và bài nháp không bị lộ |
 | React | Vitest, Testing Library |
 | Luồng chính | Playwright: đọc bài, tìm bài, viết và đăng bài |

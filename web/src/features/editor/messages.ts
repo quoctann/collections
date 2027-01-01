@@ -1,6 +1,6 @@
-import { ApiError, type ErrorCode } from '@/shared/api/client';
+import { explain as explainWith, type Messages } from '@/shared/api/explain';
 
-const BY_CODE: Partial<Record<ErrorCode, string>> = {
+const MESSAGES: Messages = {
   draft_conflict: 'Bài này vừa được sửa ở nơi khác.',
   title_required: 'Bài cần có tựa trước khi đăng.',
   invalid_slug:
@@ -13,7 +13,4 @@ const BY_CODE: Partial<Record<ErrorCode, string>> = {
   unsupported_media: 'Máy chủ không nhận loại hình này. Dùng JPEG, PNG, WebP hoặc GIF.',
 };
 
-export const explain = (error: unknown) =>
-  error instanceof ApiError
-    ? (BY_CODE[error.code] ?? 'Máy chủ chưa xử lý được. Thử lại sau ít phút.')
-    : 'Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+export const explain = (error: unknown) => explainWith(error, MESSAGES);

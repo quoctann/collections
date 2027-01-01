@@ -12,18 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/quoctann/collections/server/internal/platform/config"
 	"github.com/quoctann/collections/server/migrations"
 )
 
-func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	config, err := pgxpool.ParseConfig(url)
+func Open(ctx context.Context, c config.Database) (*pgxpool.Pool, error) {
+	settings, err := pgxpool.ParseConfig(c.URL())
 	if err != nil {
-		return nil, fmt.Errorf("read postgres address: %w", err)
+		return nil, fmt.Errorf("read postgres settings: %w", err)
 	}
 
-	config.ConnConfig.Tracer = tracer{}
+	settings.MaxConns = c.MaxConns
+	settings.ConnConfig.Tracer = tracer{}
 
-	pool, err := pgxpool.NewWithConfig(ctx, config)
+	pool, err := pgxpool.NewWithConfig(ctx, settings)
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
@@ -69,4 +71,14 @@ func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error 
 func Violates(err error, constraint string) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.ConstraintName == constraint
+}
+
+// NotFound turns "no rows" into missing, the error the feature has for it. Any other error keeps its
+// cause and says which action failed.
+func NotFound(err, missing error, action string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return missing
+	}
+
+	return fmt.Errorf("%s: %w", action, err)
 }

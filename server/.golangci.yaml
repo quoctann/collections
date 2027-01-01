@@ -1,12 +1,19 @@
 version: "2"
 linters:
-  enable: [bodyclose, depguard, errorlint, gosec, misspell, nlreturn, noctx, revive, rowserrcheck, unconvert, unparam, wsl_v5]
+  enable: [bodyclose, depguard, errorlint, gosec, importas, misspell, nlreturn, noctx, revive, rowserrcheck, unconvert, unparam, wsl_v5]
   settings:
     # Dòng trống tách các cụm xử lý; khối hai dòng thì để liền
     nlreturn: { block-size: 2 }
     gosec:
       # Các số đổi kiểu đều bị chặn trên bởi kích thước request hoặc định dạng ảnh
       excludes: [G115]
+    # Package trùng tên giữa các feature (app, http, postgres), nên nơi nối chúng dùng alias <feature><tầng>
+    importas:
+      alias:
+        - { pkg: 'github.com/quoctann/collections/server/internal/(\w+)/app', alias: '${1}app' }
+        - { pkg: 'github.com/quoctann/collections/server/internal/(\w+)/apptest', alias: '${1}test' }
+        - { pkg: 'github.com/quoctann/collections/server/internal/(\w+)/adapter/http', alias: '${1}http' }
+        - { pkg: 'github.com/quoctann/collections/server/internal/(\w+)/adapter/postgres', alias: '${1}pg' }
     # Ranh giới giữa các tầng. Ranh giới giữa các feature nằm ở internal/boundaries_test.go,
     # để feature mới tự được kiểm tra.
     depguard:

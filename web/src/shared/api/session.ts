@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, isApiError, unwrap } from './client';
+import { ADMIN_KEY } from './keys';
 
 /** Null when nobody is signed in. */
 export const sessionQuery = queryOptions({
@@ -23,7 +24,7 @@ export function useLogout() {
     mutationFn: () => unwrap(api.DELETE('/session')),
     onSuccess: () => {
       client.setQueryData(sessionQuery.queryKey, null);
-      client.removeQueries({ queryKey: ['admin'] });
+      client.removeQueries({ queryKey: ADMIN_KEY });
     },
   });
 }

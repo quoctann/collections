@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { Book } from '@/shared/lib/books';
+import type { Book } from '@/shared/domain/books';
 import { Button } from '@/shared/ui/Controls';
-import { Spine, type OpenBook } from '@/shared/ui/Spine';
+import { Spine } from '@/shared/ui/Spine';
+import type { OpenBook } from '@/shared/lib/readerContext';
 
 const PAGE_SIZE = 24;
 

@@ -3,14 +3,13 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/quoctann/collections/server/internal/media/adapter/postgres/db"
 	"github.com/quoctann/collections/server/internal/media/app"
+	"github.com/quoctann/collections/server/internal/platform/postgres"
 )
 
 type Repository struct{ q *db.Queries }
@@ -37,12 +36,8 @@ func (r *Repository) Create(ctx context.Context, m app.Media) error {
 
 func (r *Repository) Find(ctx context.Context, id string) (app.Media, error) {
 	row, err := r.q.FindMedia(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return app.Media{}, app.ErrNotFound
-	}
-
 	if err != nil {
-		return app.Media{}, fmt.Errorf("find media: %w", err)
+		return app.Media{}, postgres.NotFound(err, app.ErrNotFound, "find media")
 	}
 
 	return app.Media{

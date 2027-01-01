@@ -41,6 +41,9 @@ describe('the shelf', () => {
     expect(
       await screen.findByRole('heading', { name: 'Chưa tải được kệ sách' }, { timeout: 3000 }),
     ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại. Bài bạn đã mở trước đó vẫn đọc được.',
+    );
     expect(screen.getByRole('link', { name: /Bài đã lưu/ })).toBeVisible();
     server.use(http.get('*/api/articles', () => HttpResponse.json(books)));
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));

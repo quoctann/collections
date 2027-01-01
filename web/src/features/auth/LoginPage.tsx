@@ -1,28 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { api, isApiError, unwrap } from '@/shared/api/client';
+import { api, unwrap } from '@/shared/api/client';
+import { explain, type Messages } from '@/shared/api/explain';
 import { sessionQuery } from '@/shared/api/session';
 import { usePageTitle } from '@/shared/lib/site';
 import { Button, FIELD, Problem } from '@/shared/ui/Controls';
 import { Signature } from '@/shared/ui/Signature';
 import { nextPath } from './nextPath';
 
-function explain(error: Error) {
-  if (isApiError(error, 'invalid_credentials')) {
-    return 'Tên hoặc mật khẩu chưa đúng.';
-  }
-
-  if (isApiError(error, 'too_many_attempts')) {
-    return 'Bạn đã thử quá nhiều lần. Đợi ít phút rồi thử lại.';
-  }
-
-  if (isApiError(error)) {
-    return 'Máy chủ chưa xử lý được. Thử lại sau ít phút.';
-  }
-
-  return 'Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
-}
+const MESSAGES: Messages = {
+  invalid_credentials: 'Tên hoặc mật khẩu chưa đúng.',
+  too_many_attempts: 'Bạn đã thử quá nhiều lần. Đợi ít phút rồi thử lại.',
+};
 
 export function LoginPage() {
   usePageTitle('Đăng nhập');
@@ -86,7 +76,7 @@ export function LoginPage() {
             {...problem}
           />
         </label>
-        {login.error && <Problem id="login-problem">{explain(login.error)}</Problem>}
+        {login.error && <Problem id="login-problem">{explain(login.error, MESSAGES)}</Problem>}
         <Button primary type="submit" disabled={login.isPending}>
           {login.isPending ? 'Đang đăng nhập' : 'Đăng nhập'}
         </Button>

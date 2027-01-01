@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Signature } from '@/shared/ui/Signature';
 import { TopicIcon } from '@/shared/ui/TopicIcon';
-import { GENRE_IDS, GENRES, TOPIC_IDS, TOPICS } from '@/shared/lib/books';
+import { GENRE_IDS, GENRES, TOPIC_IDS, TOPICS } from '@/shared/domain/genres';
 import { SITE_NAME, usePageTitle } from '@/shared/lib/site';
 
 export function AboutPage() {

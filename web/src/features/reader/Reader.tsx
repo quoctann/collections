@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router';
 import type { Article } from '@/shared/api/client';
 import { ArticleBody } from '@/shared/article/ArticleBody';
 import { splitChapters } from '@/shared/article/chapters';
-import { formatDate, genreName, hasDropCap, topicOf, TOPICS, type Book } from '@/shared/lib/books';
+import { formatDate, type Book } from '@/shared/domain/books';
+import { genreName, hasDropCap, topicOf, TOPICS } from '@/shared/domain/genres';
 import { usePageTitle } from '@/shared/lib/site';
 import { useTextSize } from '@/shared/lib/textSize';
 import { MarkedTitle } from '@/shared/ui/MarkedTitle';
 import { Signature } from '@/shared/ui/Signature';
-import { Spine, type ReaderContext } from '@/shared/ui/Spine';
+import { Spine } from '@/shared/ui/Spine';
+import { useReaderContext } from '@/shared/lib/readerContext';
 import { TopicIcon } from '@/shared/ui/TopicIcon';
 import { ChapterSheet } from './ChapterSheet';
 import { ProgressBar } from './ProgressBar';
@@ -26,7 +27,7 @@ function neighboursOf(article: Article, books: Book[]) {
 }
 
 export function Reader({ article, books }: { article: Article; books: Book[] }) {
-  const { onOpen, onClose } = useOutletContext<ReaderContext>();
+  const { onOpen, onClose } = useReaderContext();
   const [showsChapters, setShowsChapters] = useState(false);
   const nextSize = useTextSize((s) => s.next);
   const topic = topicOf(article);

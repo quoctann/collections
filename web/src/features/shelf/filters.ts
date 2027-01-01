@@ -1,16 +1,13 @@
-import {
-  genreName,
-  GENRES,
-  LENGTHS,
-  TOPICS,
-  topicOf,
-  yearOf,
-  type Book,
-  type Genre,
-  type Length,
-  type Topic,
-} from '@/shared/lib/books';
+import { genreName, GENRES, TOPICS, topicOf, type Genre, type Topic } from '@/shared/domain/genres';
+import { yearOf, type Book } from '@/shared/domain/books';
 import { stripDiacritics, toTerms } from '@/shared/lib/text';
+
+export const LENGTHS = {
+  short: 'Dưới 10 phút',
+  medium: '10 đến 20 phút',
+  long: 'Trên 20 phút',
+} as const;
+export type Length = keyof typeof LENGTHS;
 
 export interface Filters {
   query: string;

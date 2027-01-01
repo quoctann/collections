@@ -56,18 +56,16 @@ func credentialsCommand(
 				return err
 			}
 
-			pool, err := postgres.Open(cmd.Context(), c.URL)
+			pool, err := postgres.Open(cmd.Context(), c)
 			if err != nil {
 				return err
 			}
 			defer pool.Close()
 
-			if err := action(
-				authapp.NewService(authpg.NewRepository(pool), time.Now),
-				cmd.Context(),
-				username,
-				password,
-			); err != nil {
+			repo := authpg.NewRepository(pool)
+			auth := authapp.NewService(repo, repo, time.Now)
+
+			if err := action(auth, cmd.Context(), username, password); err != nil {
 				return explain(err)
 			}
 

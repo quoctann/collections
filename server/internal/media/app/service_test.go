@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/quoctann/collections/server/internal/media/app"
-	"github.com/quoctann/collections/server/internal/media/mediatest"
+	"github.com/quoctann/collections/server/internal/media/apptest"
 )
 
 var ctx = context.Background()
@@ -28,7 +28,7 @@ func pngFile(t *testing.T, w, h int) []byte {
 }
 
 func TestUploadImage_StoresTheFileAndItsSize(t *testing.T) {
-	repo, storage := mediatest.NewRepository(), mediatest.NewStorage()
+	repo, storage := apptest.NewRepository(), apptest.NewStorage()
 	s := app.NewService(repo, storage)
 	data := pngFile(t, 30, 20)
 
@@ -49,7 +49,7 @@ func TestUploadImage_StoresTheFileAndItsSize(t *testing.T) {
 }
 
 func TestUploadImage_DecidesByContent(t *testing.T) {
-	s := app.NewService(mediatest.NewRepository(), mediatest.NewStorage())
+	s := app.NewService(apptest.NewRepository(), apptest.NewStorage())
 	for name, data := range map[string]string{
 		"svg":        `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
 		"html":       "<!doctype html><script>alert(1)</script>",
@@ -63,7 +63,7 @@ func TestUploadImage_DecidesByContent(t *testing.T) {
 }
 
 func TestUploadImage_RejectsLargeFiles(t *testing.T) {
-	s := app.NewService(mediatest.NewRepository(), mediatest.NewStorage())
+	s := app.NewService(apptest.NewRepository(), apptest.NewStorage())
 	if _, err := s.UploadImage(
 		ctx,
 		bytes.NewReader(make([]byte, app.MaxImageSize+1)),
@@ -73,7 +73,7 @@ func TestUploadImage_RejectsLargeFiles(t *testing.T) {
 }
 
 func TestUploadImage_LeavesNoFileWhenTheRecordFails(t *testing.T) {
-	repo, storage := mediatest.NewRepository(), mediatest.NewStorage()
+	repo, storage := apptest.NewRepository(), apptest.NewStorage()
 
 	repo.Err = errors.New("db down")
 	if _, err := app.NewService(repo, storage).UploadImage(ctx, bytes.NewReader(pngFile(t, 1, 1))); err == nil {
@@ -86,7 +86,7 @@ func TestUploadImage_LeavesNoFileWhenTheRecordFails(t *testing.T) {
 }
 
 func TestOpen_UnknownMedia(t *testing.T) {
-	s := app.NewService(mediatest.NewRepository(), mediatest.NewStorage())
+	s := app.NewService(apptest.NewRepository(), apptest.NewStorage())
 	if _, _, err := s.Open(ctx, "nope"); !errors.Is(err, app.ErrNotFound) {
 		t.Errorf("got %v", err)
 	}

@@ -2,56 +2,87 @@ package s3_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
+	"net/url"
+	"strings"
 	"testing"
 
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/credentials"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/quoctann/collections/server/internal/media/adapter/s3"
 	"github.com/quoctann/collections/server/internal/media/app"
+	"github.com/quoctann/collections/server/internal/platform/config"
+	"github.com/quoctann/collections/server/internal/platform/config/configtest"
 )
 
-func TestStorage_WithRustFS(t *testing.T) {
+const key = "images/a.png"
+
+// newBucket returns the settings of a bucket that does not exist yet, and removes it after the test.
+func newBucket(t *testing.T) s3.Config {
+	t.Helper()
+
+	c := configtest.Load[config.S3](t)
+	bucket := "collections-test-" + strings.ToLower(rand.Text())
+
+	endpoint, err := url.Parse(c.Endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client, err := minio.New(endpoint.Host, &minio.Options{
+		Creds:        credentials.NewStaticV4(c.AccessKey, c.SecretKey, ""),
+		Secure:       endpoint.Scheme == "https",
+		Region:       c.Region,
+		BucketLookup: minio.BucketLookupPath,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		ctx := context.Background()
+
+		if exists, err := client.BucketExists(ctx, bucket); err == nil && !exists {
+			return
+		}
+
+		// Only when the test stopped halfway: a bucket must be empty before it can go
+		if err := client.RemoveObject(ctx, bucket, key, minio.RemoveObjectOptions{}); err != nil {
+			t.Error(err)
+		}
+
+		if err := client.RemoveBucket(ctx, bucket); err != nil {
+			t.Error(err)
+		}
+	})
+
+	return s3.Config{
+		Endpoint:  c.Endpoint,
+		Region:    c.Region,
+		Bucket:    bucket,
+		AccessKey: c.AccessKey,
+		SecretKey: c.SecretKey,
+	}
+}
+
+func TestStorage_WithRealServer(t *testing.T) {
 	if testing.Short() {
-		t.Skip("needs a RustFS container")
+		t.Skip("needs S3")
 	}
 
 	ctx := context.Background()
-	c, err := testcontainers.Run(
-		ctx,
-		"rustfs/rustfs:1.1.0",
-		testcontainers.WithEnv(
-			map[string]string{"RUSTFS_ACCESS_KEY": "test-access", "RUSTFS_SECRET_KEY": "test-secret"},
-		),
-		testcontainers.WithExposedPorts("9000/tcp"),
-		testcontainers.WithWaitStrategy(wait.ForHTTP("/health").WithPort("9000/tcp")),
-	)
-	testcontainers.CleanupContainer(t, c)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	endpoint, err := c.PortEndpoint(ctx, "9000/tcp", "http")
-	if err != nil {
-		t.Fatal(err)
-	}
+	settings := newBucket(t)
 
 	spans := tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(trace.NewTracerProvider(trace.WithSpanProcessor(spans)))
 
-	storage, err := s3.New(s3.Config{
-		Endpoint:  endpoint,
-		Region:    "us-east-1",
-		Bucket:    "media",
-		AccessKey: "test-access",
-		SecretKey: "test-secret",
-	})
+	storage, err := s3.New(settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +94,7 @@ func TestStorage_WithRustFS(t *testing.T) {
 	}
 
 	ctx, request := otel.Tracer("test").Start(ctx, "request")
-	if err := storage.Put(ctx, "images/a.png", "image/png", []byte("0123456789")); err != nil {
+	if err := storage.Put(ctx, key, "image/png", []byte("0123456789")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,7 +103,7 @@ func TestStorage_WithRustFS(t *testing.T) {
 		t.Errorf("%s is not in the trace of the request", last.Name())
 	}
 
-	f, err := storage.Open(ctx, "images/a.png")
+	f, err := storage.Open(ctx, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,11 +118,11 @@ func TestStorage_WithRustFS(t *testing.T) {
 
 	_ = f.Close()
 
-	if err := storage.Delete(ctx, "images/a.png"); err != nil {
+	if err := storage.Delete(ctx, key); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := storage.Open(ctx, "images/a.png"); !errors.Is(err, app.ErrNotFound) {
+	if _, err := storage.Open(ctx, key); !errors.Is(err, app.ErrNotFound) {
 		t.Errorf("after delete: %v", err)
 	}
 }

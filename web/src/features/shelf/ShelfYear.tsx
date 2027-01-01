@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { topicOf, type Book, type Topic } from '@/shared/lib/books';
+import { topicOf, type Topic } from '@/shared/domain/genres';
+import type { Book } from '@/shared/domain/books';
 import { Pile } from './Pile';
-import { Spine, type OpenBook } from '@/shared/ui/Spine';
+import { Spine } from '@/shared/ui/Spine';
+import type { OpenBook } from '@/shared/lib/readerContext';
 
 interface Props {
   year: string;

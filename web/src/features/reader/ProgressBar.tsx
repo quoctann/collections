@@ -1,4 +1,4 @@
-import type { Topic } from '@/shared/lib/books';
+import type { Topic } from '@/shared/domain/genres';
 import { TopicIcon } from '@/shared/ui/TopicIcon';
 
 interface Props {

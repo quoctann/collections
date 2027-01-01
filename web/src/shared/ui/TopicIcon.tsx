@@ -1,4 +1,4 @@
-import type { Topic } from '@/shared/lib/books';
+import type { Topic } from '@/shared/domain/genres';
 
 /** The mark of each topic: Văn ˘, Kỹ ~, Nghệ •. Takes the surrounding text colour. */
 export function TopicIcon({ topic, className = '' }: { topic: Topic; className?: string }) {

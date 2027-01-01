@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/url"
 	"strings"
 
@@ -13,7 +14,26 @@ import (
 )
 
 type Database struct {
-	URL string `env:"DATABASE_URL,required,notEmpty"`
+	Host     string `env:"DATABASE_HOST"                       envDefault:"localhost"`
+	Port     string `env:"DATABASE_PORT"                       envDefault:"5432"`
+	User     string `env:"DATABASE_USER"                       envDefault:"postgres"`
+	Password string `env:"DATABASE_PASSWORD,required,notEmpty"`
+	Name     string `env:"DATABASE_NAME"                       envDefault:"collections"`
+	SSLMode  string `env:"DATABASE_SSL_MODE"                   envDefault:"disable"`
+	MaxConns int32  `env:"DATABASE_MAX_CONNS"                  envDefault:"5"`
+}
+
+// URL joins the parts, escaping a password that holds characters such as @ or /.
+func (d Database) URL() string {
+	address := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(d.User, d.Password),
+		Host:     net.JoinHostPort(d.Host, d.Port),
+		Path:     "/" + d.Name,
+		RawQuery: url.Values{"sslmode": {d.SSLMode}}.Encode(),
+	}
+
+	return address.String()
 }
 
 type S3 struct {
@@ -26,8 +46,8 @@ type S3 struct {
 }
 
 type Server struct {
-	Database
-	S3
+	Database       Database
+	S3             S3
 	Addr           string   `env:"HTTP_ADDR"                    envDefault:":8080"`
 	PublicURL      string   `env:"PUBLIC_URL,required,notEmpty"`
 	TrustedProxies []string `env:"TRUSTED_PROXIES"`

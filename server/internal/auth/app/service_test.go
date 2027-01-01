@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/quoctann/collections/server/internal/auth/app"
-	"github.com/quoctann/collections/server/internal/auth/authtest"
+	"github.com/quoctann/collections/server/internal/auth/apptest"
 )
 
 const password = "một mật khẩu đủ dài"
@@ -17,12 +17,12 @@ var ctx = context.Background()
 
 type clock struct{ t time.Time }
 
-func setup(t *testing.T) (*app.Service, *authtest.Memory, *clock) {
+func setup(t *testing.T) (*app.Service, *apptest.Memory, *clock) {
 	t.Helper()
 
-	repo, c := authtest.NewMemory(), &clock{time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}
+	repo, c := apptest.NewMemory(), &clock{time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)}
 
-	s := app.NewService(repo, func() time.Time { return c.t })
+	s := app.NewService(repo, repo, func() time.Time { return c.t })
 	if err := s.CreateUser(ctx, "tan", password); err != nil {
 		t.Fatal(err)
 	}
